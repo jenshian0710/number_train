@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<!-- saved from url=(0057)file:///C:/Users/Jenshian/Downloads/20_express%20(3).html -->
+<!-- saved from url=(0057)file:///C:/Users/Jenshian/Downloads/20_express%20(4).html -->
 <html lang="zh-Hant"><head><meta http-equiv="Content-Type" content="text/html; charset=UTF-8">
   
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
@@ -2710,27 +2710,56 @@
         modalOnConfirm = null;
       }
 
-      function openQRModal() {
+      const QR_CDN_URLS = [
+        'https://cdn.jsdelivr.net/npm/qrcodejs@1.0.0/qrcode.min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js',
+        'https://unpkg.com/qrcodejs@1.0.0/qrcode.min.js'
+      ];
+
+      async function ensureQRCodeLoaded() {
+        if (typeof window.QRCode !== 'undefined') return true;
+        for (const url of QR_CDN_URLS) {
+          try {
+            await loadScriptUrl(url);
+            if (typeof window.QRCode !== 'undefined') return true;
+          } catch (e) {
+            // Try next CDN
+          }
+        }
+        return typeof window.QRCode !== 'undefined';
+      }
+
+      async function openQRModal() {
         if (!classroomHost.active || !classroomHost.roomCode) return;
         const url = classroomHost.getInviteUrl();
         document.getElementById('qr-modal-room-code').textContent = classroomHost.roomCode;
         document.getElementById('qr-url-note').textContent = url;
         const qrBox = document.getElementById('qr-code-container');
+        qrBox.innerHTML = '<span class="text-xs text-slate-400 py-8">QR Code 產生中...</span>';
+
+        const bd = document.getElementById('qr-modal-backdrop');
+        bd.classList.remove('hidden');
+        bd.classList.add('flex');
+
+        const loaded = await ensureQRCodeLoaded();
         qrBox.innerHTML = '';
-        if (typeof QRCode !== 'undefined') {
-          new QRCode(qrBox, {
+        if (loaded && typeof window.QRCode !== 'undefined') {
+          new window.QRCode(qrBox, {
             text: url,
-            width: 184,
-            height: 184,
+            width: 196,
+            height: 196,
             colorDark: '#1E3A5F',
             colorLight: '#FFFFFF'
           });
         } else {
-          qrBox.innerHTML = '<span class="text-xs text-slate-400">QR Code 產生器未載入，請直接使用房號。</span>';
+          const img = document.createElement('img');
+          img.src = 'https://api.qrserver.com/v1/create-qr-code/?size=196x196&color=1E3A5F&data=' + encodeURIComponent(url);
+          img.alt = '教室加入 QR Code';
+          img.width = 196;
+          img.height = 196;
+          img.className = 'rounded-lg border border-slate-200';
+          qrBox.appendChild(img);
         }
-        const bd = document.getElementById('qr-modal-backdrop');
-        bd.classList.remove('hidden');
-        bd.classList.add('flex');
       }
 
       function closeQRModal() {
